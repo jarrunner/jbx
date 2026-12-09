@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.jarrunner</groupId>
     <artifactId>jbx</artifactId>
-    <version>0.3.0</version>
+    <version>0.3.1</version>
     <name>jbx</name>
     <description>Unofficial example: JBang as one self-installing, self-updating jr executable with a GraalVM native library.</description>
     <url>https://github.com/jarrunner/jbx</url>
