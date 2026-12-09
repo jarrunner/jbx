@@ -194,6 +194,7 @@
                             <jvmMode>dll</jvmMode>
                             <javaVersion>25+</javaVersion>
                             <javaType>jdk</javaType>
+                            <javaAutoinstall>true</javaAutoinstall>
                             <aot>false</aot>
                             <vmArgs>
                                 <vmArg>--enable-native-access=ALL-UNNAMED</vmArg>
