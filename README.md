@@ -32,7 +32,7 @@ As on macOS, jbx runs JBang's jar on a JVM here and asks once before downloading
 - `jbx.exe` is [jr](https://github.com/jarrunner/jr), a small native launcher, with its configuration baked in.
 - jr downloads a GraalVM `native-image --shared` build of JBang, checks it, and runs it inside its own process. JBang needs no JVM to start.
 - JBang prints the `java` command for your script and exits with code 255, and `jbang.cmd` runs it. jbx does that job itself and starts `java` directly, without `cmd` or a temporary file.
-- On macOS and Linux the same jr runs JBang's jar on a JVM instead, which is also how a platform without a native library is served. The macOS binary is jr 1.6.1; the Linux binaries come from jr's `linux-apps` branch, which is not in a jr release yet.
+- On macOS and Linux the same jr runs JBang's jar on a JVM instead, which is also how a platform without a native library is served. Every binary is jr 1.7.0, built by [jr-maven-plugin](https://github.com/jarrunner/jr-maven-plugin) 1.10.0 from one `mvn package`.
 
 ## Where things go
 
