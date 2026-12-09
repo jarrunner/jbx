@@ -7,7 +7,7 @@
     curl.exe -fLo jbx.exe https://github.com/jarrunner/jbx/releases/latest/download/jbx.exe
     .\jbx.exe -c "System.out.println(6*7)"
 
-The first run downloads the native library (about 30 MB zipped), once. To keep it:
+`jbx.exe` is about 650 KB. The first run downloads the native library (about 30 MB zipped), once. jbx.exe is not code-signed yet, so Windows may warn before the first run, especially when the file came through a browser (SmartScreen: "More info", then "Run anyway"); `SHA256SUMS` in the release lets you check it. To keep it:
 
     .\jbx.exe install
 
@@ -32,6 +32,14 @@ As on macOS, jbx runs JBang's jar on a JVM here and asks once before downloading
 - `jbx.exe` is [jr](https://github.com/jarrunner/jr), a small native launcher, with its configuration baked in.
 - jr downloads a GraalVM `native-image --shared` build of JBang, checks it, and runs it inside its own process. JBang needs no JVM to start.
 - JBang prints the `java` command for your script and exits with code 255, and `jbang.cmd` runs it. jbx does that job itself and starts `java` directly, without `cmd` or a temporary file.
+- On macOS and Linux the same jr runs JBang's jar on a JVM instead, which is also how a platform without a native library is served. The macOS binary is jr 1.6.1; the Linux binaries come from jr's `linux-apps` branch, which is not in a jr release yet.
+
+## Where things go
+
+- The native library: `%USERPROFILE%\.jr\cache\native\<sha256>\`, one folder per version, named by the SHA-256 of the download, which jr checks before unpacking. At every start jr checks the library again (CRC32) before loading it.
+- JBang's jar (macOS, Linux, or `-Xjr:runtime=jvm`): `~/.jr/cache/jars/<sha256>/`, checked the same way.
+- A JDK: in `~/.jbang/cache/jdks/`, the folder JBang itself uses, so jbx and JBang share them. JBang's own downloads for your scripts work as in JBang; the JDK that jr fetches to run JBang's jar (Java 25) is asked about once first.
+- `jbx install`: `%LOCALAPPDATA%\Programs\jbx\jbx.exe` on the user PATH (Windows), `~/.local/bin/jbx` elsewhere. `jbx update` has jr replace that file after checking the new version's SHA-256 (tested on Windows and macOS).
 
 ## Measured
 
