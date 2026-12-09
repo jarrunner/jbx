@@ -204,6 +204,10 @@
                                     <file>${project.basedir}/build/native/jbx.dll</file>
                                 </nativeLibrary>
                             </nativeLibraries>
+                            <architectures>
+                                <architecture>x86_64</architecture>
+                                <architecture>arm64</architecture>
+                            </architectures>
                             <companyName>jarrunner</companyName>
                             <supportName>jarrunner</supportName>
                             <supportIssues>https://github.com/jarrunner/jbx/issues</supportIssues>

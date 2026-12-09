@@ -13,6 +13,13 @@
 
 `jbx` then works like `jbang` (`jbx hello.java`, `jbx init`, `jbx jdk list`, ...). `jbx update` updates jbx, and `jbx uninstall` removes what `install` made. It uses the same `~/.jbang` folder as JBang.
 
+## Try it on Windows on ARM
+
+    curl.exe -fLo jbx.exe https://github.com/jarrunner/jbx/releases/latest/download/jbx-windows-arm64.exe
+    .\jbx.exe install
+
+There is no native library for ARM64, so jbx runs JBang's **jar** on a JVM (without Java 25 it downloads a JDK). It is tested on a GitHub Windows ARM runner. `jbx-windows-x86_64.exe` is the same file as `jbx.exe`.
+
 ## Try it on macOS
 
     curl -fLo /tmp/jbx https://github.com/jarrunner/jbx/releases/latest/download/jbx
@@ -54,7 +61,7 @@ One Windows 11 machine, one tiny script already built, median of 12 runs, JBang 
 
 ## Limits
 
-- The native library is Windows x64 only. macOS and Linux use the jar.
+- The native library is Windows x64 only. Windows on ARM, macOS and Linux use the jar.
 - JBang integrations that need a JVM (Quarkus, JReleaser and others) do not work in the native build. `jbx.exe -Xjr:runtime=jvm` runs the jar instead.
 - `jbx app install` writes shortcuts that call `jbang`, so they need JBang on the PATH as well.
 - Arguments outside the system code page (for example Greek or Japanese on a Western system) reach the script as `?`, as with `jbang.cmd` and plain `java`.

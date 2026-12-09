@@ -34,12 +34,13 @@ jobs:
           New-Item -ItemType Directory -Force out\release, out\posixtest | Out-Null
           build "-Djr.source=url" clean package
           Copy-Item target\jr\release\* out\release\
+          Copy-Item out\release\jbx-windows-x86_64.exe out\release\jbx.exe   # the stable download link
           build "-Djr.source=url" "-Djr.platforms=macos,linux" "-Djr.updateMergeFrom=$PWD\out\release\jbx.update.json" package
           $jar = (Get-FileHash out\release\jbx.jar).Hash
           if ((Get-FileHash target\jr\release\jbx.jar).Hash -ne $jar) { throw 'the two runs made different jars' }
           Copy-Item target\jr\release\jbx, target\jr\release\jbx-linux-x86_64, target\jr\release\jbx-linux-aarch64, target\jr\release\jbx.update.json out\release\
           $update = Get-Content out\release\jbx.update.json -Raw | ConvertFrom-Json
-          foreach ($p in 'windows-x86_64', 'macos-universal', 'linux-x86_64', 'linux-aarch64') {
+          foreach ($p in 'windows-x86_64', 'windows-aarch64', 'macos-universal', 'linux-x86_64', 'linux-aarch64') {
             if (-not $update.releases[0].exe.$p) { throw "the update file has no $p entry" }
           }
           $sums = Get-ChildItem out\release -File | Where-Object Name -ne SHA256SUMS | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(), $_.Name }
@@ -147,3 +148,20 @@ jobs:
           /tmp/jbx install
           test "$($HOME/.local/bin/jbx -c 'System.out.println(6*7)')" = 42
           $HOME/.local/bin/jbx update --check
+  published-windows-arm:
+    needs: publish
+    runs-on: windows-11-arm
+    steps:
+      - name: Install the published ARM64 exe on a fresh profile and use it (the jar on a JDK; no native library for ARM64)
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 5 --retry-all-errors -o "$env:RUNNER_TEMP\jbx.exe" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/jbx-windows-arm64.exe"
+          & "$env:RUNNER_TEMP\jbx.exe" -Xjr:yes version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP\jbx.exe" install
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $jbx = "$env:LOCALAPPDATA\Programs\jbx\jbx.exe"
+          $out = & $jbx -c 'System.out.println(6*7)'
+          if ($LASTEXITCODE -ne 0 -or $out -ne '42') { throw "installed jbx printed: $out" }
+          & $jbx update --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
