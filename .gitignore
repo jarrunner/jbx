@@ -1,0 +1,9 @@
+target/
+build/
+*.jar
+*.log
+build-native.local.cmd
+prp
+.claude
+CLAUDE.md
+__pycache__/

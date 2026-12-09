@@ -1,0 +1,63 @@
+# Builds the native library and the jr launcher and tests them; a v* tag publishes the release installed copies update from.
+name: Native
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with: { distribution: graalvm, java-version: '25', cache: maven, github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Fetch JBang
+        shell: pwsh
+        run: ./fetch-jbang.ps1
+      - name: Build the native library
+        shell: pwsh
+        run: |
+          mvn -B -Pnative package
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force build\native | Out-Null
+          Copy-Item target\jbx.dll build\native\
+      - name: Build jbx.exe and the release files
+        run: mvn -B -Djrexe "-Djr.source=url" clean package
+      - name: Test the native library through jbx.exe
+        shell: pwsh
+        run: python -I -X utf8 test\run.py target\jr\release\jbx.exe "$env:RUNNER_TEMP\jbx-test" "-Xjr:native.path=$PWD\build\native\jbx.dll"
+      - uses: actions/upload-artifact@v4
+        with: { name: jbx-release, path: target/jr/release/ }
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $version = ([xml](Get-Content pom.xml)).project.version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME does not match pom version $version" }
+          $assets = (Get-ChildItem target\jr\release -File).FullName
+          gh release create $env:GITHUB_REF_NAME @assets --title "jbx $version" --latest --generate-notes
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          foreach ($line in Get-Content target\jr\release\SHA256SUMS | Where-Object { $_ -match '^[0-9a-f]{64}  ' }) {
+            $hash, $name = $line -split '  ', 2
+            curl.exe -fsSL --retry 5 --retry-all-errors -o check.bin "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$name"
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash check.bin).Hash -ne $hash) { throw "bad asset $name" }
+          }
+      - name: Install the published exe on this fresh profile and use it
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 5 --retry-all-errors -o "$env:RUNNER_TEMP\jbx.exe" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/jbx.exe"
+          & "$env:RUNNER_TEMP\jbx.exe" install
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $jbx = "$env:LOCALAPPDATA\Programs\jbx\jbx.exe"
+          $out = & $jbx -c 'System.out.println(6*7)'
+          if ($LASTEXITCODE -ne 0 -or $out -ne '42') { throw "installed jbx printed: $out" }
+          & $jbx version --verbose
+          & $jbx update --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
