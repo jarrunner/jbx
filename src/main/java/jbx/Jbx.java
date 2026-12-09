@@ -7,6 +7,7 @@ import dev.jbang.JbxCall;
 public final class Jbx {
 
     static final int EXECUTE = 255;
+    static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
 
     private Jbx() { }
 
@@ -17,7 +18,7 @@ public final class Jbx {
     public static int run(String[] args) {
         var own = Own.handle(args);
         if (own.isPresent()) return own.getAsInt();
-        prepareEnvironment();
+        if (WINDOWS) prepareEnvironment();
         var real = System.out;
         var captured = new ByteArrayOutputStream();
         var capture = new PrintStream(captured, true, StandardCharsets.UTF_8);
@@ -49,6 +50,7 @@ public final class Jbx {
     }
 
     static int execute(String line) {
+        if (!WINDOWS) return Posix.run(line);
         var plain = CmdLine.unescape(line);
         return Win.run(CmdLine.isProgram(plain) ? plain : "cmd.exe /d /s /c \"" + line + "\"");
     }

@@ -1,4 +1,5 @@
-# Builds the native library and the jr launcher and tests them; a v* tag publishes the release installed copies update from.
+# Builds the Windows native library, the jr launchers for Windows and macOS, and tests both; a v* tag publishes the
+# release installed copies update from.
 name: Native
 on:
   push:
@@ -7,9 +8,9 @@ on:
     paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -26,30 +27,61 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           New-Item -ItemType Directory -Force build\native | Out-Null
           Copy-Item target\jbx.dll build\native\
-      - name: Build jbx.exe and the release files
-        run: mvn -B -Djrexe "-Djr.source=url" clean package
+      - name: Build the launchers and the release files
+        shell: pwsh
+        run: |
+          function build { mvn -B -Djrexe @args; if ($LASTEXITCODE -ne 0) { exit 1 } }
+          New-Item -ItemType Directory -Force out\release, out\mactest | Out-Null
+          build "-Djr.source=url" clean package
+          Copy-Item target\jr\release\* out\release\
+          build "-Djr.source=url" "-Djr.platforms=macos" "-Djr.updateMergeFrom=$PWD\out\release\jbx.update.json" package
+          $jar = (Get-FileHash out\release\jbx.jar).Hash
+          if ((Get-FileHash target\jr\release\jbx.jar).Hash -ne $jar) { throw 'the two runs made different jars' }
+          Copy-Item target\jr\release\jbx, target\jr\release\jbx.update.json out\release\
+          $sums = Get-ChildItem out\release -File | Where-Object Name -ne SHA256SUMS | Sort-Object Name | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName).Hash.ToLower(), $_.Name }
+          [IO.File]::WriteAllText("$PWD\out\release\SHA256SUMS", ($sums -join "`n") + "`n")
+          build "-Djr.platforms=macos" package
+          Copy-Item target\jr\macos\jbx, target\shade\jbx.jar out\mactest\
+          Get-ChildItem out\release | Format-Table Name, Length
       - name: Test the native library through jbx.exe
         shell: pwsh
-        run: python -I -X utf8 test\run.py target\jr\release\jbx.exe "$env:RUNNER_TEMP\jbx-test" "-Xjr:native.path=$PWD\build\native\jbx.dll"
+        run: python -I -X utf8 test\run.py out\release\jbx.exe "$env:RUNNER_TEMP\jbx-test" "-Xjr:native.path=$PWD\build\native\jbx.dll"
       - uses: actions/upload-artifact@v4
-        with: { name: jbx-release, path: target/jr/release/ }
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}' }
+        with: { name: jbx-release, path: out/release/ }
+      - uses: actions/upload-artifact@v4
+        with: { name: jbx-mactest, path: out/mactest/ }
+  macos:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: jbx-mactest, path: mactest }
+      - run: chmod +x mactest/jbx && bash test/posix.sh mactest/jbx
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: jbx-release, path: release }
+      - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          $version = ([xml](Get-Content pom.xml)).project.version
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME does not match pom version $version" }
-          $assets = (Get-ChildItem target\jr\release -File).FullName
-          gh release create $env:GITHUB_REF_NAME @assets --title "jbx $version" --latest --generate-notes
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          foreach ($line in Get-Content target\jr\release\SHA256SUMS | Where-Object { $_ -match '^[0-9a-f]{64}  ' }) {
-            $hash, $name = $line -split '  ', 2
-            curl.exe -fsSL --retry 5 --retry-all-errors -o check.bin "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$name"
-            if ($LASTEXITCODE -ne 0 -or (Get-FileHash check.bin).Hash -ne $hash) { throw "bad asset $name" }
-          }
-      - name: Install the published exe on this fresh profile and use it
-        if: startsWith(github.ref, 'refs/tags/v')
+          grep -q "<version>${GITHUB_REF_NAME#v}</version>" pom.xml
+          gh release create "$GITHUB_REF_NAME" release/* --title "jbx ${GITHUB_REF_NAME#v}" --latest --generate-notes
+          for name in $(cut -c67- release/SHA256SUMS); do
+            curl -fsSL --retry 5 --retry-all-errors -o check.bin "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$name"
+            echo "$(grep "  $name\$" release/SHA256SUMS | cut -c1-64)  check.bin" | sha256sum -c -
+          done
+  published-windows:
+    needs: publish
+    runs-on: windows-latest
+    steps:
+      - name: Install the published exe on a fresh profile and use it
         shell: pwsh
         run: |
           curl.exe -fsSL --retry 5 --retry-all-errors -o "$env:RUNNER_TEMP\jbx.exe" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/jbx.exe"
@@ -58,6 +90,25 @@ jobs:
           $jbx = "$env:LOCALAPPDATA\Programs\jbx\jbx.exe"
           $out = & $jbx -c 'System.out.println(6*7)'
           if ($LASTEXITCODE -ne 0 -or $out -ne '42') { throw "installed jbx printed: $out" }
-          & $jbx version --verbose
           & $jbx update --check
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Update from 0.1.0 to this release
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 5 --retry-all-errors -o "$env:RUNNER_TEMP\old.exe" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.1.0/jbx.exe"
+          Copy-Item "$env:RUNNER_TEMP\old.exe" "$env:RUNNER_TEMP\upd.exe"
+          & "$env:RUNNER_TEMP\upd.exe" update
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $out = & "$env:RUNNER_TEMP\upd.exe" update --check
+          if ($out -notmatch $env:GITHUB_REF_NAME.TrimStart('v')) { throw "after update: $out" }
+  published-macos:
+    needs: publish
+    runs-on: macos-15
+    steps:
+      - name: The README's own commands
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/jbx "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/jbx"
+          chmod +x /tmp/jbx
+          /tmp/jbx install
+          test "$($HOME/.local/bin/jbx -c 'System.out.println(6*7)')" = 42
+          $HOME/.local/bin/jbx update --check

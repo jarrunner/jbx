@@ -1,8 +1,8 @@
 # jbx
 
-[JBang](https://github.com/jbangdev/jbang) as one Windows executable that installs and updates itself. An **unofficial experiment and example**, not part of the JBang project: please report jbx problems [here](https://github.com/jarrunner/jbx/issues), not to JBang.
+[JBang](https://github.com/jbangdev/jbang) as one executable that installs and updates itself. An **unofficial experiment and example**, not part of the JBang project: please report jbx problems [here](https://github.com/jarrunner/jbx/issues), not to JBang.
 
-## Try it (Windows x64)
+## Try it on Windows x64
 
     curl.exe -fLo jbx.exe https://github.com/jarrunner/jbx/releases/latest/download/jbx.exe
     .\jbx.exe -c "System.out.println(6*7)"
@@ -12,6 +12,13 @@ The first run downloads the native library (about 30 MB zipped), once. To keep i
     .\jbx.exe install
 
 `jbx` then works like `jbang` (`jbx hello.java`, `jbx init`, `jbx jdk list`, ...). `jbx update` updates jbx, and `jbx uninstall` removes what `install` made. It uses the same `~/.jbang` folder as JBang.
+
+## Try it on macOS
+
+    curl -fLo /tmp/jbx https://github.com/jarrunner/jbx/releases/latest/download/jbx
+    chmod +x /tmp/jbx && /tmp/jbx install
+
+Then `~/.local/bin/jbx`. On macOS jbx runs JBang's **jar** on a JVM (a JDK is fetched if none is found): there is no native library yet. It is tested on a GitHub Apple silicon runner only.
 
 ## How it works
 
@@ -32,7 +39,8 @@ One Windows 11 machine, one tiny script already built, median of 12 runs, JBang 
 
 ## Limits
 
-- Windows x64 only.
+- The native library is Windows x64 only. macOS uses the jar. Linux is not available yet.
+- JBang integrations that need a JVM (Quarkus, JReleaser and others) do not work in the native build. `jbx.exe -Xjr:runtime=jvm` runs the jar instead.
 - `jbx app install` writes shortcuts that call `jbang`, so they need JBang on the PATH as well.
 - Arguments outside the system code page (for example Greek or Japanese on a Western system) reach the script as `?`, as with `jbang.cmd` and plain `java`.
 - `install`, `uninstall` and `update` are jbx's own commands. To run a script or alias with one of those names, use `jbx run <name>`.

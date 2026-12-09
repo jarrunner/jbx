@@ -3,8 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.github.jarrunner</groupId>
     <artifactId>jbx</artifactId>
-    <version>0.1.0</version>
-
+    <version>0.2.0</version>
     <name>jbx</name>
     <description>Unofficial example: JBang as one self-installing, self-updating jr executable with a GraalVM native library.</description>
     <url>https://github.com/jarrunner/jbx</url>
@@ -14,15 +13,15 @@
             <url>https://opensource.org/license/mit</url>
         </license>
     </licenses>
-
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>25</maven.compiler.release>
         <jbang.version>0.145.0</jbang.version>
         <main.class>jbx.Jbx</main.class>
         <native.optimization>2</native.optimization>
+        <!-- the same jar bytes from every run: each platform's binary pins its SHA-256 -->
+        <project.build.outputTimestamp>2026-12-09T00:00:00Z</project.build.outputTimestamp>
     </properties>
-
     <dependencies>
         <!-- put in the local repository by fetch-jbang.ps1 -->
         <dependency>
@@ -36,7 +35,6 @@
             <version>1.2</version>
         </dependency>
     </dependencies>
-
     <build>
         <plugins>
             <plugin>
@@ -108,7 +106,6 @@
             </plugin>
         </plugins>
     </build>
-
     <profiles>
         <!-- mvn -Pnative package: target/jbx.dll, the library jr runs in its own process -->
         <profile>
@@ -172,7 +169,6 @@
                 </plugins>
             </build>
         </profile>
-
         <!-- mvn -Djrexe -Djr.source=url package: jbx.exe and the release folder, from build/native/jbx.dll -->
         <profile>
             <id>jrexe</id>
@@ -197,9 +193,10 @@
                             <releaseDirectory>${project.build.directory}/jr/release</releaseDirectory>
                             <jvmMode>dll</jvmMode>
                             <javaVersion>25+</javaVersion>
+                            <javaType>jdk</javaType>
+                            <aot>false</aot>
                             <vmArgs>
                                 <vmArg>--enable-native-access=ALL-UNNAMED</vmArg>
-                                <vmArg>-Xlog:aot*=off</vmArg>
                             </vmArgs>
                             <nativeLibraries>
                                 <nativeLibrary>

@@ -13,8 +13,8 @@ final class Own {
     static OptionalInt handle(String[] args) {
         var line = String.join(" ", args);
         return switch (line) {
-            case "install" -> OptionalInt.of(install());
-            case "uninstall" -> OptionalInt.of(report(Install.uninstall("jbx")));
+            case "install" -> OptionalInt.of(Jbx.WINDOWS ? install() : Posix.install());
+            case "uninstall" -> OptionalInt.of(Jbx.WINDOWS ? report(Install.uninstall("jbx")) : Posix.uninstall());
             case "update", "version --update" -> OptionalInt.of(update(Updater.update()));
             case "update --check" -> OptionalInt.of(update(Updater.check()));
             default -> OptionalInt.empty();
