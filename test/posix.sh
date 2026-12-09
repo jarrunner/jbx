@@ -4,6 +4,8 @@ jbx=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 echo_java=$(cd "$(dirname "$0")" && pwd)/Echo.java
 export JBANG_DIR=$(mktemp -d)
 failed=0
+# a runner has Java 21 only: jr asks before it fetches Java 25, and there is nobody to ask
+"$jbx" -Xjr:yes version || { echo "FAIL first run"; exit 1; }
 check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1"; echo "  want: $2"; echo "  got:  $3"; failed=1; fi; }
 check "arguments" "$(printf '[%s]\n' 'a b' 'c&d' '$HOME' "it's" 'say "hi"' '*' 'a>b' 'back\slash' 'αβγδ')" \
     "$("$jbx" "$echo_java" 'a b' 'c&d' '$HOME' "it's" 'say "hi"' '*' 'a>b' 'back\slash' 'αβγδ')"

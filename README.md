@@ -18,7 +18,7 @@ The first run downloads the native library (about 30 MB zipped), once. To keep i
     curl -fLo /tmp/jbx https://github.com/jarrunner/jbx/releases/latest/download/jbx
     chmod +x /tmp/jbx && /tmp/jbx install
 
-Then `~/.local/bin/jbx`. On macOS jbx runs JBang's **jar** on a JVM (a JDK is fetched if none is found): there is no native library yet. It is tested on a GitHub Apple silicon runner only.
+Then `~/.local/bin/jbx`. On macOS jbx runs JBang's **jar** on a JVM (without Java 25 it asks once, then downloads a JDK): there is no native library yet. It is tested on a GitHub Apple silicon runner only.
 
 ## How it works
 
