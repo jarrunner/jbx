@@ -20,6 +20,13 @@ The first run downloads the native library (about 30 MB zipped), once. To keep i
 
 Then `~/.local/bin/jbx`. On macOS jbx runs JBang's **jar** on a JVM (without Java 25 it asks once, then downloads a JDK): there is no native library yet. It is tested on a GitHub Apple silicon runner only.
 
+## Try it on Linux (x64 or arm64)
+
+    curl -fLo /tmp/jbx https://github.com/jarrunner/jbx/releases/latest/download/jbx-linux-$(uname -m)
+    chmod +x /tmp/jbx && /tmp/jbx install
+
+As on macOS, jbx runs JBang's jar on a JVM here and asks once before downloading a JDK. Needs glibc. Tested on GitHub's Ubuntu 24.04 runners.
+
 ## How it works
 
 - `jbx.exe` is [jr](https://github.com/jarrunner/jr), a small native launcher, with its configuration baked in.
@@ -39,7 +46,7 @@ One Windows 11 machine, one tiny script already built, median of 12 runs, JBang 
 
 ## Limits
 
-- The native library is Windows x64 only. macOS uses the jar. Linux is not available yet.
+- The native library is Windows x64 only. macOS and Linux use the jar.
 - JBang integrations that need a JVM (Quarkus, JReleaser and others) do not work in the native build. `jbx.exe -Xjr:runtime=jvm` runs the jar instead.
 - `jbx app install` writes shortcuts that call `jbang`, so they need JBang on the PATH as well.
 - Arguments outside the system code page (for example Greek or Japanese on a Western system) reach the script as `?`, as with `jbang.cmd` and plain `java`.
